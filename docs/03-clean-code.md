@@ -4,7 +4,7 @@
 
 Clean code isn't about being clever. It's about conventions that make code predictable, so the next person to read it — or you, six months from now — doesn't have to think about anything except what the code actually does.
 
-This doc collects conventions worth adopting everywhere: how to name things, when to give things their own types, how to shape functions, what comments are for, and why formatting should never cost you a thought. It will keep growing.
+This doc collects conventions worth adopting everywhere: how to name things, when to give things their own types, which box a method belongs in, how to shape functions, what comments are for, and why formatting should never cost you a thought. It will keep growing.
 
 ## Naming
 
@@ -337,6 +337,145 @@ public record Config(Duration timeout) {}
 Config config = new Config(Duration.ofSeconds(5));
 ```
 
+## Methods
+
+### Where does it live?
+
+Let's say you had a house, and you wanted to break it down into functions, just like a program. Each room is a box — a box in a box, remember [Everything's a Box in a Box](01-everything-is-a-box-in-a-box.md)? The kitchen opens the fridge, lights the stove, runs the dishwasher. The bathroom flushes the toilet and runs the shower.
+
+Now here's a kitchen I've seen in more codebases than I'd like to admit:
+
+```go
+package house
+
+// Kitchen is where food is stored and cooked.
+type Kitchen interface {
+	OpenFridge()
+	LightStove()
+	RunDishwasher()
+	FlushToilet()
+}
+```
+
+Read it out loud: open the fridge, light the stove, run the dishwasher... flush the toilet. Gross, right? Nobody would ever build a house like that. But in code it happens all the time: you're already in the kitchen file, it already has the plumbing hooked up, so in goes `FlushToilet`.
+
+So every time you add a method, ask three questions, in this order:
+
+1. **Does it belong in this box?** `RunDishwasher` works on the kitchen's own things. Kitchen it is.
+2. **Does it belong in a different box?** `FlushToilet` works on the bathroom's things, so it goes in the bathroom, no matter which file you happen to have open. The giveaway: the method names something its box doesn't own. A kitchen has no toilet.
+3. **Does it need a new box?** Shopping. You shop for the whole house at once: whatever the fridge is missing, and toilet paper if the bathroom is out. That doesn't belong in the kitchen *or* the bathroom. It's a higher-level box that *uses* both rooms, and neither room knows it exists. The giveaway this time: to do it from inside one room, you'd have to reach into another room. That's wiring, and wiring is business logic.
+
+```mermaid
+flowchart TD
+  shopping["<b>shopping</b><br/>business logic"] --> kitchen["<b>kitchen</b><br/>OpenFridge, LightStove,<br/>RunDishwasher, FindMissing"]
+  shopping --> bathroom["<b>bathroom</b><br/>FlushToilet, RunShower,<br/>IsOutOfToiletPaper"]
+```
+
+Notice there's no arrow between the kitchen and the bathroom. The rooms never call each other. Anything that needs both of them goes one level up.
+
+Now the real world. A person's account, their payment methods, and their order history are three loosely related boxes. Each one knows its own thing: `accounts.Get`, `payments.GetDefault`, `payments.Charge`, `orders.Record`. None of them owns *buying something*. Purchasing is the business logic that wires them together: check the account is active, get its default payment method, charge it, record the order.
+
+```go
+package checkout
+
+// Service turns a cart into an order. It owns no storage: it wires accounts, payments, and orders.
+type Service struct {
+	accounts account.Store
+	payments payment.Methods
+	orders   order.History
+}
+
+// Purchase charges the account's default payment method for the cart and records the order.
+func (s Service) Purchase(ctx context.Context, id account.ID, cart Cart) (Receipt, error) {
+	found, err := s.accounts.Get(ctx, id)
+	if err != nil {
+		return Receipt{}, Error{Err: err}
+	}
+	if found.IsNone() || !found.Unwrap().IsActive {
+		return Receipt{}, Error{Reason: InactiveAccount}
+	}
+	method, err := s.payments.GetDefault(ctx, id)
+	if err != nil {
+		return Receipt{}, Error{Err: err}
+	}
+	if method.IsNone() {
+		return Receipt{}, Error{Reason: NoPaymentMethod}
+	}
+	charge, err := s.payments.Charge(ctx, method.Unwrap(), cart.Total())
+	if err != nil {
+		return Receipt{}, Error{Err: err}
+	}
+	placed, err := s.orders.Record(ctx, id, cart.Lines(), charge)
+	if err != nil {
+		return Receipt{}, Error{Err: err}
+	}
+	return Receipt{OrderID: placed.ID, Total: cart.Total()}, nil
+}
+```
+
+```rust
+/// Turns a cart into an order. Owns no storage: it wires accounts, payments, and orders.
+pub struct Service<A, P, O> {
+    accounts: A,
+    payments: P,
+    orders: O,
+}
+
+impl<A: account::Store, P: payment::Methods, O: order::History> Service<A, P, O> {
+    /// Charges the account's default payment method for the cart and records the order.
+    pub fn purchase(&self, id: account::Id, cart: &Cart) -> Result<Receipt, CheckoutError> {
+        let is_active = self.accounts.get(id)?.is_some_and(|account| account.is_active);
+        if !is_active {
+            return Err(CheckoutError::InactiveAccount);
+        }
+        let Some(method) = self.payments.get_default(id)? else {
+            return Err(CheckoutError::NoPaymentMethod);
+        };
+        let charge = self.payments.charge(&method, cart.total())?;
+        let placed = self.orders.record(id, cart.lines(), charge)?;
+        Ok(Receipt { order_id: placed.id, total: cart.total() })
+    }
+}
+```
+
+```java
+/** Turns a cart into an order. Owns no storage: it wires accounts, payments, and orders. */
+public record Checkout(AccountStore accounts, PaymentMethods payments, OrderHistory orders) {
+    /** Charges the account's default payment method for the cart and records the order. */
+    public Receipt purchase(AccountId id, Cart cart) {
+        boolean isActive = accounts.get(id).map(Account::isActive).orElse(false);
+        if (!isActive) {
+            throw new CheckoutException(Reason.INACTIVE_ACCOUNT);
+        }
+        PaymentMethod method = payments.getDefault(id)
+                .orElseThrow(() -> new CheckoutException(Reason.NO_PAYMENT_METHOD));
+        Charge charge = payments.charge(method, cart.total());
+        Order placed = orders.record(id, cart.lines(), charge);
+        return new Receipt(placed.id(), cart.total());
+    }
+}
+```
+
+Now picture `Purchase` on the account store instead. It seems harmless — a purchase belongs to an account, right? But now the account box calls payments and orders, and you can't pick it up for your next product without dragging both along. The composability from [Everything's a Box in a Box](01-everything-is-a-box-in-a-box.md) is gone. That's `FlushToilet` in the kitchen all over again, just less smelly.
+
+### Methods are verbs
+
+A method *does* something, so name it for what it does: `Open`, `Flush`, `Charge`, `Purchase`, `Cancel`. The call site reads like an instruction — `bathroom.FlushToilet()` — and you know what happens without opening the body.
+
+Watch out for verbs that say nothing. `Handle`, `Process`, `Manage`, `Do`... they tell you *something* happens, not *what*. Name the actual action.
+
+And the naming rules from earlier still apply. Looking something up? That's [`get` or `find`](#get-or-find). The box's name stays out of the method's name — [let the container say it](#let-the-container-say-it).
+
+| Instead of | Name it |
+|---|---|
+| `bathroom.Toilet()` | `bathroom.FlushToilet()` |
+| `kitchen.OpenKitchenFridge()` | `kitchen.OpenFridge()` |
+| `orders.Process(order)` | `orders.Ship(order)`, `orders.Cancel(order)` |
+| `payments.Handle(charge)` | `payments.Refund(charge)` |
+| `users.GetUser(id)` | `users.Get(id)` |
+
+A few things aren't verbs, and that's fine. A boolean is a question — `HasAccess` — as covered in [Booleans are questions](#booleans-are-questions). Plain accessors, conversions, and constructors follow your language's idiom: Go's `Name()` (never `GetName()`) and `String()`, Rust's `name()` and `to_*`, `as_*`, `into_*`, Java's record `name()`.
+
 ## Functions
 
 ### Order arguments by variance
@@ -489,6 +628,7 @@ Good conventions are the ones you stop noticing.
 
 - **Names** tell you what comes back before you read a line of the implementation, don't repeat what their container already says, and are as short as their scope allows, and no shorter.
 - **Types** make the wrong call fail to compile where a mix-up would really hurt: a `UserID` is never an `OrderID`, and a timeout is never just an `int`.
+- **Methods** live in the box whose things they work on — no flushing the toilet from the kitchen — and anything that needs two boxes gets a new one. They're named for what they do.
 - **Functions** put the boring arguments first, say what they mean instead of passing `true`, and get the edge cases out of the way early.
 - **Comments** explain why.
 - **Formatting and linting** are decided once, by the defaults, and never again.
