@@ -18,7 +18,8 @@ Give each finding a one-line fix direction. Do not rewrite code during an audit 
 2. Are data lookups `get` (zero or one, optional) and `find` (zero or more, collection)?
 3. Is absence modelled as an empty optional or collection, never as an error?
 4. Are parameters ordered by variance — always-present first, payload last — with enums instead of boolean flags?
-5. Where a mix-up would do real damage (sensitive operations where same-primitive IDs meet) or values carry rules, do they have their own types — converted only at the edges, placed with their owner or in the shared foundation library? Report missing types as an optional `note`, never a `convention`, and do not suggest new types anywhere else.
+5. Does each method sit in the box whose nouns it acts on, with behaviour that needs sibling boxes in a business logic box? Are methods named as verbs?
+6. Where a mix-up would do real damage (sensitive operations where same-primitive IDs meet) or values carry rules, do they have their own types — converted only at the edges, placed with their owner or in the shared foundation library? Report missing types as an optional `note`, never a `convention`, and do not suggest new types anywhere else.
 
 ---
 
@@ -48,6 +49,11 @@ Use Grep and Glob. Adapt the patterns to the language — these are signals, not
 - Wrapper types for values that cannot be confused and carry no rules — over-typing.
 - Framework annotations (JSON, ORM) or framework dependencies on shared value types instead of glue in the edge box.
 - Owner-less value types (email, money) defined inside one box instead of the shared foundation library, or hand-written where a standard type exists.
+
+**Methods**
+- A method acting on nouns its box does not own (`kitchen.FlushToilet`) — move it to the owning box.
+- A leaf box calling a sibling leaf box to implement a method — the method is wiring and belongs in business logic.
+- Method names that are not verbs, or are verbs that say nothing (`Handle`, `Process`, `Manage`, `Do`). Plain accessors, predicates, conversions, and constructors following language idiom are exempt.
 
 **Functions**
 - Parameters out of variance order: payload before enums or configuration, or Go's `ctx` not first. Language-fixed positions are exempt.
