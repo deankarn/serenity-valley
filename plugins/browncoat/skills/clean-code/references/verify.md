@@ -53,7 +53,7 @@ Use Grep and Glob. Adapt the patterns to the language — these are signals, not
 **Methods**
 - A method acting on nouns its box does not own (`kitchen.FlushToilet`) — move it to the owning box.
 - A leaf box calling a sibling leaf box to implement a method — the method is wiring and belongs in business logic.
-- Method names that are not verbs, or are verbs that say nothing (`Handle`, `Process`, `Manage`, `Do`). Plain accessors, predicates, conversions, and constructors following language idiom are exempt.
+- Method names that are not verbs, or are verbs that say nothing (`Handle`, `Process`, `Manage`, `Do`) on a concrete box. Generic interfaces built for many implementations (`Handler.Handle`, `Runnable.run`), and plain accessors, predicates, conversions, and constructors following language idiom, are exempt.
 
 **Functions**
 - Parameters out of variance order: payload before enums or configuration, or Go's `ctx` not first. Language-fixed positions are exempt.

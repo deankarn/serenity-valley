@@ -343,7 +343,7 @@ Config config = new Config(Duration.ofSeconds(5));
 
 Let's say you had a house, and you wanted to break it down into functions, just like a program. Each room is a box — a box in a box, remember [Everything's a Box in a Box](01-everything-is-a-box-in-a-box.md)? The kitchen opens the fridge, lights the stove, runs the dishwasher. The bathroom flushes the toilet and runs the shower.
 
-Now here's a kitchen I've seen in more codebases than I'd like to admit:
+Now here's a kitchen I've seen in more codebases than I'd like to admit ;)
 
 ```go
 package house
@@ -462,7 +462,9 @@ Now picture `Purchase` on the account store instead. It seems harmless — a pur
 
 A method *does* something, so name it for what it does: `Open`, `Flush`, `Charge`, `Purchase`, `Cancel`. The call site reads like an instruction — `bathroom.FlushToilet()` — and you know what happens without opening the body.
 
-Watch out for verbs that say nothing. `Handle`, `Process`, `Manage`, `Do`... they tell you *something* happens, not *what*. Name the actual action.
+Watch out for verbs that say nothing. On a concrete box, `Handle`, `Process`, `Manage`, `Do`... tell you *something* happens, not *what*. `orders.Process(order)` — process it how? Ship it? Cancel it? Name the actual action.
+
+The exception is an interface built to be implemented by anything. Go's `http.Handler` has `ServeHTTP`, a queue consumer's `Handler` has `Handle(ctx, msg)`, Java has `Runnable.run`. There, the generic verb is the point: the interface can't know what each implementation does, so it names the role, and each implementation's type says the specifics — a `ShipmentHandler`, a `RefundProcessor`. It's the same exception as generic parameter names in [Name arguments, then match them](#name-arguments-then-match-them): when the code is truly generic, a generic name is the right name.
 
 And the naming rules from earlier still apply. Looking something up? That's [`get` or `find`](#get-or-find). The box's name stays out of the method's name — [let the container say it](#let-the-container-say-it).
 
@@ -474,7 +476,7 @@ And the naming rules from earlier still apply. Looking something up? That's [`ge
 | `payments.Handle(charge)` | `payments.Refund(charge)` |
 | `users.GetUser(id)` | `users.Get(id)` |
 
-A few things aren't verbs, and that's fine. A boolean is a question — `HasAccess` — as covered in [Booleans are questions](#booleans-are-questions). Plain accessors, conversions, and constructors follow your language's idiom: Go's `Name()` (never `GetName()`) and `String()`, Rust's `name()` and `to_*`, `as_*`, `into_*`, Java's record `name()`.
+A few things aren't verbs, and that's fine. A method returning a boolean is a question — `bathroom.IsOutOfToiletPaper()`, `user.IsActive()`, `user.HasAccess(resource)` — as covered in [Booleans are questions](#booleans-are-questions). Plain accessors, conversions, and constructors follow your language's idiom: Go's `Name()` (never `GetName()`) and `String()`, Rust's `name()` and `to_*`, `as_*`, `into_*`, Java's record `name()`.
 
 ## Functions
 

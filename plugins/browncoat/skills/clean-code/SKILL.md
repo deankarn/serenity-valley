@@ -92,7 +92,7 @@ Do not wrap everything. Values that cannot be confused with another and carry no
 2. Does it act on another box's nouns? Add it to that box, whichever file is open. A method naming something its box does not own (`kitchen.FlushToilet`) is in the wrong box.
 3. Does it need two or more sibling boxes? It is wiring: put it in a business logic box that calls them (see `browncoat:box-design`), such as `checkout.Purchase` over accounts, payments, and orders. A leaf box never calls a sibling to implement a method; that couples them, and neither can be reused alone.
 
-**Methods are verbs.** Name the action: `FlushToilet`, `Charge`, `Cancel`. No verbs that say nothing — `Handle`, `Process`, `Manage`, `Do`. Lookups follow `get`/`find`, booleans are questions, and the container rule applies. Plain accessors, conversions, and constructors follow language idiom: Go `Name()` (not `GetName()`) and `String()`, Rust `name()` and `to_*`/`as_*`/`into_*`, Java record `name()`.
+**Methods are verbs.** Name the action: `FlushToilet`, `Charge`, `Cancel`. No verbs that say nothing — `Handle`, `Process`, `Manage`, `Do` — on a concrete box. A generic interface built for many implementations (`http.Handler.ServeHTTP`, a consumer's `Handle(ctx, msg)`, `Runnable.run`) may use one: it names the role, and each implementation's type carries the specifics (`ShipmentHandler`). Lookups follow `get`/`find`, booleans are questions, and the container rule applies. Plain accessors, conversions, and constructors follow language idiom: Go `Name()` (not `GetName()`) and `String()`, Rust `name()` and `to_*`/`as_*`/`into_*`, Java record `name()`.
 
 ## Functions
 
