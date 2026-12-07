@@ -476,7 +476,7 @@ And the naming rules from earlier still apply. Looking something up? That's [`ge
 | `payments.Handle(charge)` | `payments.Refund(charge)` |
 | `users.GetUser(id)` | `users.Get(id)` |
 
-A few things aren't verbs, and that's fine. A method returning a boolean is a question — `bathroom.IsOutOfToiletPaper()`, `user.IsActive()`, `user.HasAccess(resource)` — as covered in [Booleans are questions](#booleans-are-questions). Plain accessors, conversions, and constructors follow your language's idiom: Go's `Name()` (never `GetName()`) and `String()`, Rust's `name()` and `to_*`, `as_*`, `into_*`, Java's record `name()`.
+A few things aren't verbs, and that's fine. A method returning a boolean is a question — `user.IsActive()`, `user.HasAccess(resource)` — as covered in [Booleans are questions](#booleans-are-questions). Plain accessors, conversions, and constructors follow your language's idiom: Go's `Name()` (never `GetName()`) and `String()`, Rust's `name()` and `to_*`, `as_*`, `into_*`, Java's record `name()`.
 
 ## Functions
 
