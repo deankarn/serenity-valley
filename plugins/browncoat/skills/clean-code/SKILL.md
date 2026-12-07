@@ -1,7 +1,7 @@
 ---
 name: clean-code
-description: Everyday code conventions for naming, lookups, parameters, types, control flow, and comments. Invoke directly as /clean-code verify to audit a plan or codebase against these conventions.
-when_to_use: Trigger when writing, editing, reviewing, or refactoring code in any language, naming or designing a function, method, parameter, variable, or type, writing a data lookup or repository method, adding an ID, boolean, or duration parameter, or writing comments. Trigger on phrasings like "what should I name", "clean up this code", "is this naming right". Do not trigger for prose, configuration, or dependency bumps.
+description: Everyday code conventions for naming, lookups, method placement, parameters, types, control flow, and comments. Invoke directly as /clean-code verify to audit a plan or codebase against these conventions.
+when_to_use: Trigger when writing, editing, reviewing, or refactoring code in any language, naming or designing a function, method, parameter, variable, or type, adding a method to a type, module, or package or deciding which one it belongs in, writing a data lookup or repository method, adding an ID, boolean, or duration parameter, or writing comments. Trigger on phrasings like "what should I name", "clean up this code", "is this naming right". Do not trigger for prose, configuration, or dependency bumps.
 argument-hint: "[verify]"
 arguments: [mode]
 allowed-tools: Read Grep Glob
@@ -84,6 +84,16 @@ Do not wrap everything. Values that cannot be confused with another and carry no
 
 **Units belong in types.** `timeout time.Duration` / `Duration`, never `timeoutMs int`. No unit suffixes on plain numbers.
 
+## Methods
+
+**Put a method where its nouns live.** Before adding a method to a box — type, module, package — ask, in order:
+
+1. Does it act on this box's own state and dependencies? Add it here.
+2. Does it act on another box's nouns? Add it to that box, whichever file is open. A method naming something its box does not own (`kitchen.FlushToilet`) is in the wrong box.
+3. Does it need two or more sibling boxes? It is wiring: put it in a business logic box that calls them (see `browncoat:box-design`), such as `checkout.Purchase` over accounts, payments, and orders. A leaf box never calls a sibling to implement a method; that couples them, and neither can be reused alone.
+
+**Methods are verbs.** Name the action: `FlushToilet`, `Charge`, `Cancel`. No verbs that say nothing — `Handle`, `Process`, `Manage`, `Do` — on a concrete box. A generic interface built for many implementations (`http.Handler.ServeHTTP`, a consumer's `Handle(ctx, msg)`, `Runnable.run`) may use one: it names the role, and each implementation's type carries the specifics (`ShipmentHandler`). Lookups follow `get`/`find`, booleans are questions, and the container rule applies. Plain accessors, conversions, and constructors follow language idiom: Go `Name()` (not `GetName()`) and `String()`, Rust `name()` and `to_*`/`as_*`/`into_*`, Java record `name()`.
+
 ## Functions
 
 **Order arguments by variance**, least to most:
@@ -115,4 +125,4 @@ Which formatter and linter a project uses, and how, is the project's decision. R
 
 ## When planning
 
-Interfaces in the plan use container-relative names, `get`/`find` for lookups, distinct ID and unit types, variance-ordered parameters, and enums instead of boolean flags.
+Interfaces in the plan put each method in the box that owns its nouns, with cross-box behaviour in business logic, and use verb, container-relative names, `get`/`find` for lookups, distinct ID and unit types, variance-ordered parameters, and enums instead of boolean flags.
